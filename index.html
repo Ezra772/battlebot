@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <title>IRON TORQUE — 2D Physics Combat Robotics Arena</title>
+  <link rel="stylesheet" href="./styles/main.css?v=5" />
+  <link rel="stylesheet" href="./styles/garage.css?v=5" />
+  <link rel="stylesheet" href="./styles/hud.css?v=5" />
+</head>
+<body>
+  <div id="app">
+    <!-- MAIN MENU SCREEN -->
+    <section id="screen-menu" class="screen active">
+      <div class="menu-bg-grid"></div>
+      <div class="menu-grid">
+        <div class="menu-hero">
+          <div class="eyebrow">COMBAT ROBOTICS PHYSICS SIMULATOR // 60HZ DETERMINISTIC</div>
+          <h1 class="brand-title">IRON <span>TORQUE</span></h1>
+          <p class="brand-sub">
+            Engineer custom combat machines governed by real rotational kinetic energy,
+            parallel-axis inertia, anisotropic tire traction, and directional armor plating.
+          </p>
+
+          <div class="menu-active-loadout" id="menu-active-loadout">
+            <div class="loadout-top">
+              <span class="label">ACTIVE MACHINE</span>
+              <strong id="menu-bp-name" class="mono">CRIMSON SHREDDER</strong>
+            </div>
+            <div class="mono muted" id="menu-bp-summary">MIDDLEWEIGHT // 41.5 kg // Horiz. Carbide Bar</div>
+          </div>
+
+          <div class="menu-actions">
+            <button id="btn-menu-garage" class="btn btn-primary btn-lg">ENTER GARAGE &amp; BUILD</button>
+            <button id="btn-menu-quickfight" class="btn btn-secondary btn-lg">1P VS AI</button>
+            <button id="btn-menu-local2p" class="btn btn-secondary btn-lg">LOCAL 1v1 (2P)</button>
+          </div>
+
+          <div class="controls-strip">
+            <div class="ctrl-item"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> P1 Drive (<kbd>SPACE</kbd> / <kbd>Q</kbd> Wpn)</div>
+            <div class="ctrl-item"><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> P2 Drive (<kbd>ENTER</kbd> / <kbd>R-SHIFT</kbd>)</div>
+            <div class="ctrl-item"><kbd>GAMEPAD</kbd> Stick/RT+LT Drive, <kbd>A</kbd> Fire, <kbd>X</kbd> Spin</div>
+            <div class="ctrl-item" style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+              <span class="mono accent-cyan" id="menu-gamepad-status">GAMEPAD: NONE DETECTED</span>
+              <button id="btn-menu-pad-role" class="btn btn-ghost btn-sm" title="Pilih posisi gamepad untuk Local 1v1">PAD: P1</button>
+            </div>
+          </div>
+        </div>
+
+        <aside class="menu-telemetry-card">
+          <div class="menu-showcase-wrap">
+            <canvas id="menu-preview-canvas" width="380" height="190"></canvas>
+            <span class="showcase-badge mono">LIVE SCHEMATIC</span>
+          </div>
+
+          <div class="panel-header">
+            <span>CAREER TELEMETRY</span>
+            <span id="menu-credits" class="mono accent-amber">0 CR</span>
+          </div>
+          <div class="stat-grid" id="menu-career-stats">
+            <div class="stat-box"><span class="label">MATCHES</span><span class="val mono" id="stat-matches">0</span></div>
+            <div class="stat-box"><span class="label">WINS</span><span class="val mono" id="stat-wins">0</span></div>
+            <div class="stat-box"><span class="label">KOs / RING-OUTS</span><span class="val mono" id="stat-kos">0 / 0</span></div>
+            <div class="stat-box"><span class="label">PEAK HIT</span><span class="val mono" id="stat-peak-hit">0 J</span></div>
+          </div>
+          <div class="divider"></div>
+          <div class="physics-spec-list">
+            <div><span>SOLVER</span><strong class="mono">SAT + Impulse + Baumgarte</strong></div>
+            <div><span>TIMESTEP</span><strong class="mono">1/60s Fixed + Alpha Lerp</strong></div>
+            <div><span>AUDIO</span><strong class="mono">Web Audio Procedural Synth</strong></div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- GARAGE SCREEN -->
+    <section id="screen-garage" class="screen">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="btn-garage-back" class="btn btn-ghost btn-sm">← MENU</button>
+          <div class="topbar-title">MACHINE BAY // <span id="garage-bp-name" class="accent-amber">CUSTOM BUILD</span></div>
+        </div>
+
+        <div class="topbar-center">
+          <div class="segmented-pills" id="mode-pills" role="group" aria-label="Match Mode">
+            <button class="pill-btn active" data-mode="AI">1P VS AI</button>
+            <button class="pill-btn" data-mode="LOCAL_2P">LOCAL 1v1 (2P)</button>
+          </div>
+          <select id="select-match-mode" class="hidden">
+            <option value="AI">1P vs AI</option>
+            <option value="LOCAL_2P">Local 1v1 (2P)</option>
+          </select>
+        </div>
+
+        <div class="topbar-right">
+          <span class="credits-pill mono" id="garage-credits">1250 CR</span>
+          <button id="btn-deploy" class="btn btn-primary">DEPLOY TO ARENA →</button>
+        </div>
+      </header>
+
+      <div class="garage-layout">
+        <!-- LEFT: SLOT SELECTOR & CATALOG -->
+        <aside class="garage-sidebar">
+          <div class="slot-tabs" id="slot-tabs">
+            <button class="slot-tab active" data-slot="chassis">Chassis</button>
+            <button class="slot-tab" data-slot="drive">Drive</button>
+            <button class="slot-tab" data-slot="weapon">Weapon</button>
+            <button class="slot-tab" data-slot="weapon_mods">Wpn Mods</button>
+            <button class="slot-tab" data-slot="armor_front">Front Arm</button>
+            <button class="slot-tab" data-slot="armor_left">Left Arm</button>
+            <button class="slot-tab" data-slot="armor_right">Right Arm</button>
+            <button class="slot-tab" data-slot="armor_rear">Rear Arm</button>
+            <button class="slot-tab" data-slot="aux">Auxiliary</button>
+          </div>
+          <div id="parts-list" class="parts-list"></div>
+        </aside>
+
+        <!-- CENTER: BLUEPRINT SCHEMATIC & MATCH SETUP -->
+        <main class="garage-viewport">
+          <div class="viewport-header">
+            <div class="editor-target-switch">
+              <button id="btn-edit-p1" class="btn-switch active-p1">EDIT P1 (AMBER)</button>
+              <button id="btn-edit-p2" class="btn-switch">EDIT P2 (CYAN)</button>
+            </div>
+            <div class="blueprint-controls">
+              <select id="select-blueprint"></select>
+              <input id="input-bp-name" class="input-inline hidden mono" type="text" maxlength="24" placeholder="Machine name..." />
+              <button id="btn-rename-bp" class="btn btn-ghost btn-sm" title="Rename Blueprint">RENAME</button>
+              <button id="btn-new-bp" class="btn btn-ghost btn-sm">+ NEW</button>
+              <button id="btn-delete-bp" class="btn btn-ghost btn-sm" title="Delete Blueprint">DEL</button>
+              <button id="btn-test-drive" class="btn btn-secondary btn-sm">TEST DRIVE</button>
+            </div>
+          </div>
+
+          <!-- Always-visible Match & Class Setup Strip -->
+          <div class="match-setup-bar">
+            <label class="setup-field">
+              <span>WEIGHT CLASS</span>
+              <select id="select-weight-class">
+                <option value="FEATHERWEIGHT">Featherweight (30 kg / 60 PP)</option>
+                <option value="MIDDLEWEIGHT" selected>Middleweight (60 kg / 100 PP)</option>
+                <option value="HEAVYWEIGHT">Heavyweight (100 kg / 150 PP)</option>
+              </select>
+            </label>
+            <label class="setup-field" id="wrap-opponent-select">
+              <span>AI OPPONENT</span>
+              <select id="select-opponent"></select>
+            </label>
+            <label class="setup-field hidden" id="wrap-p2-select">
+              <span>PLAYER 2 BUILD</span>
+              <select id="select-p2-blueprint"></select>
+            </label>
+            <label class="setup-field">
+              <span>ARENA</span>
+              <select id="select-arena"></select>
+            </label>
+            <label class="setup-field">
+              <span>GAMEPAD POSITION (2P)</span>
+              <select id="select-pad-role">
+                <option value="P1">Gamepad → Player 1</option>
+                <option value="P2">Gamepad → Player 2</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="preview-canvas-wrap">
+            <canvas id="blueprint-canvas" width="540" height="380"></canvas>
+            <div id="garage-toast" class="garage-toast hidden mono"></div>
+            <div class="preview-legend mono">
+              <span><i class="dot dot-com"></i> CoM Offset</span>
+              <span><i class="dot dot-wpn"></i> Weapon Reach</span>
+              <span><i class="dot dot-arm"></i> Click hull / armor side to edit</span>
+            </div>
+          </div>
+
+          <div id="validation-banner" class="validation-banner ok">
+            SYSTEM NOMINAL — READY FOR ARENA DEPLOYMENT
+          </div>
+        </main>
+
+        <!-- RIGHT: REALTIME PHYSICS TELEMETRY -->
+        <aside class="garage-telemetry">
+          <div class="panel-header">
+            <span>PHYSICS TELEMETRY</span>
+            <span class="mono muted">LIVE COUPLED</span>
+          </div>
+
+          <div class="budget-block">
+            <div class="budget-row">
+              <span>TOTAL MASS</span>
+              <span class="mono" id="tel-mass-text">0.0 / 60.0 kg</span>
+            </div>
+            <div class="meter-track"><div class="meter-fill" id="tel-mass-bar"></div></div>
+
+            <div class="budget-row">
+              <span>POWER DRAW</span>
+              <span class="mono" id="tel-power-text">0 / 100 PP</span>
+            </div>
+            <div class="meter-track"><div class="meter-fill" id="tel-power-bar"></div></div>
+
+            <div class="budget-row">
+              <span>WEAPON MODS</span>
+              <span class="mono" id="tel-wmod-text">0 / 150 g</span>
+            </div>
+            <div class="meter-track"><div class="meter-fill" id="tel-wmod-bar"></div></div>
+          </div>
+
+          <div class="telemetry-table">
+            <div class="t-row"><span>Structural HP</span><strong class="mono"><span id="tel-hp">0</span><em class="stat-diff" id="diff-hp"></em></strong></div>
+            <div class="t-row"><span>Moment of Inertia (I)</span><strong class="mono"><span id="tel-inertia">0.00 kg·m²</span><em class="stat-diff" id="diff-inertia"></em></strong></div>
+            <div class="t-row"><span>CoM Offset (X, Y)</span><strong class="mono"><span id="tel-com">0.00, 0.00 m</span><em class="stat-diff" id="diff-com"></em></strong></div>
+            <div class="t-row"><span>Effective Top Speed</span><strong class="mono"><span id="tel-speed">0.00 m/s</span><em class="stat-diff" id="diff-speed"></em></strong></div>
+            <div class="t-row"><span>Peak Acceleration</span><strong class="mono"><span id="tel-accel">0.00 m/s²</span><em class="stat-diff" id="diff-accel"></em></strong></div>
+            <div class="t-row"><span>Turn Agility (τ/I)</span><strong class="mono"><span id="tel-turn">0.00 rad/s²</span><em class="stat-diff" id="diff-turn"></em></strong></div>
+            <div class="t-row"><span>Lateral Grip</span><strong class="mono"><span id="tel-grip">0%</span><em class="stat-diff" id="diff-grip"></em></strong></div>
+            <div class="t-row"><span>Weapon Max Kinetic</span><strong class="mono accent-amber"><span id="tel-weapon-ke">0 J</span><em class="stat-diff" id="diff-weapon-ke"></em></strong></div>
+          </div>
+
+          <div class="opponent-preview" id="opponent-preview"></div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ARENA COMBAT SCREEN -->
+    <section id="screen-arena" class="screen">
+      <div class="arena-stage">
+        <canvas id="arena-canvas" width="1200" height="800"></canvas>
+
+        <!-- IN-GAME HUD OVERLAY -->
+        <div id="arena-hud" class="hud-overlay">
+          <div class="hud-top">
+            <div class="fighter-hud fighter-left">
+              <div class="fighter-meta">
+                <span class="fighter-name" id="hud-p1-name">PLAYER</span>
+                <span class="fighter-hp-num mono" id="hud-p1-hp-text">200 / 200</span>
+              </div>
+              <div class="hp-bar-outer">
+                <div class="hp-bar-trail" id="hud-p1-hp-trail"></div>
+                <div class="hp-bar-fill" id="hud-p1-hp-fill"></div>
+              </div>
+              <div class="armor-mini" id="hud-p1-armor">
+                <span data-side="front" title="Front Armor">F</span>
+                <span data-side="left" title="Left Armor">L</span>
+                <span data-side="right" title="Right Armor">R</span>
+                <span data-side="rear" title="Rear Armor">B</span>
+              </div>
+            </div>
+
+            <div class="hud-clock-box">
+              <div class="match-timer mono" id="hud-timer">02:00</div>
+              <div class="pit-status mono" id="hud-pit-status">PIT LOCKED</div>
+              <div class="hud-actions-mini">
+                <button id="btn-hud-pause" class="btn-icon" title="Pause (ESC)">PAUSE</button>
+                <button id="btn-hud-mute" class="btn-icon" title="Toggle Sound (M)">AUDIO: ON</button>
+                <button id="btn-hud-pad-route" class="btn-icon hidden" title="Switch single Gamepad between P1 and P2">PAD→P1</button>
+                <button id="btn-hud-touch" class="btn-icon" title="Toggle On-Screen Touch Controls">TOUCH</button>
+                <button id="btn-hud-quit" class="btn-icon" title="Exit to Garage">EXIT</button>
+              </div>
+            </div>
+
+            <div class="fighter-hud fighter-right">
+              <div class="fighter-meta">
+                <span class="fighter-hp-num mono" id="hud-p2-hp-text">200 / 200</span>
+                <span class="fighter-name" id="hud-p2-name">OPPONENT</span>
+              </div>
+              <div class="hp-bar-outer">
+                <div class="hp-bar-trail" id="hud-p2-hp-trail"></div>
+                <div class="hp-bar-fill enemy" id="hud-p2-hp-fill"></div>
+              </div>
+              <div class="armor-mini" id="hud-p2-armor">
+                <span data-side="front">F</span>
+                <span data-side="left">L</span>
+                <span data-side="right">R</span>
+                <span data-side="rear">B</span>
+              </div>
+            </div>
+          </div>
+
+          <div id="hud-banner" class="hud-banner hidden">3</div>
+          <div id="hud-immobilize" class="hud-immobilize hidden mono">IMMOBILIZATION COUNTDOWN: 10.0s</div>
+
+          <div class="hud-bottom-wrap">
+            <div class="hud-controls-hint mono" id="hud-controls-hint">
+              <span><b>WASD</b> Drive</span>
+              <span><b>SPACE</b> Fire / Overdrive</span>
+              <span><b>SHIFT</b> Spinner Motor</span>
+              <span><b>ESC</b> Pause</span>
+            </div>
+            <div class="hud-bottom">
+              <div class="gauge-cluster">
+                <div class="gauge-card">
+                  <div class="gauge-label">P1 WEAPON RPM / STATUS</div>
+                  <div class="gauge-value mono" id="hud-rpm-val">0 RPM</div>
+                  <div class="gauge-track"><div class="gauge-fill cyan" id="hud-rpm-bar"></div></div>
+                </div>
+                <div class="gauge-card">
+                  <div class="gauge-label">P1 THERMAL / OVERHEAT</div>
+                  <div class="gauge-value mono" id="hud-heat-val">0%</div>
+                  <div class="gauge-track"><div class="gauge-fill amber" id="hud-heat-bar"></div></div>
+                </div>
+                <div class="gauge-card">
+                  <div class="gauge-label">SPEED / STATUS</div>
+                  <div class="gauge-value mono" id="hud-speed-val">0.0 m/s</div>
+                  <div class="gauge-sub mono" id="hud-ai-state">AI: STANDBY</div>
+                </div>
+              </div>
+
+              <div class="gauge-cluster hidden" id="hud-p2-gauges">
+                <div class="gauge-card">
+                  <div class="gauge-label">P2 WEAPON RPM / STATUS</div>
+                  <div class="gauge-value mono" id="hud-p2-rpm-val">0 RPM</div>
+                  <div class="gauge-track"><div class="gauge-fill cyan" id="hud-p2-rpm-bar"></div></div>
+                </div>
+                <div class="gauge-card">
+                  <div class="gauge-label">P2 THERMAL / OVERHEAT</div>
+                  <div class="gauge-value mono" id="hud-p2-heat-val">0%</div>
+                  <div class="gauge-track"><div class="gauge-fill amber" id="hud-p2-heat-bar"></div></div>
+                </div>
+                <div class="gauge-card">
+                  <div class="gauge-label">P2 SPEED</div>
+                  <div class="gauge-value mono" id="hud-p2-speed-val">0.0 m/s</div>
+                  <div class="gauge-sub mono">ARROWS + ENTER</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- ON-SCREEN VIRTUAL ANALOG JOYSTICK + ACTION PADS -->
+            <div id="touch-controls" class="touch-controls">
+              <div id="touch-joystick" class="joystick-base" aria-label="Analog Drive Joystick">
+                <div class="joystick-crosshair"></div>
+                <div id="touch-joystick-knob" class="joystick-knob"></div>
+              </div>
+              <div class="touch-pad-col">
+                <button class="touch-btn touch-btn-wide" data-touch="fire">FIRE</button>
+                <button class="touch-btn touch-btn-wide" data-touch="spin">SPIN</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- PAUSE MODAL -->
+        <div id="pause-modal" class="modal-backdrop hidden">
+          <div class="modal-card modal-compact">
+            <div class="eyebrow">SIMULATION PAUSED</div>
+            <h2 style="margin-bottom: 10px;">MATCH PAUSED</h2>
+            <p class="muted" style="font-size: 12px; margin-bottom: 18px;">
+              Physics loop frozen deterministically. Resume combat or redeploy from the Garage.
+            </p>
+            <div class="modal-actions">
+              <button id="btn-pause-garage" class="btn btn-ghost">EXIT TO GARAGE</button>
+              <button id="btn-pause-restart" class="btn btn-secondary">RESTART MATCH</button>
+              <button id="btn-pause-resume" class="btn btn-primary">RESUME (ESC)</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- POST-MATCH TELEMETRY MODAL -->
+        <div id="post-match-modal" class="modal-backdrop hidden">
+          <div class="modal-card">
+            <div class="modal-header">
+              <div>
+                <div class="eyebrow" id="pm-reason">KNOCKOUT VICTORY</div>
+                <h2 id="pm-title">VICTORY</h2>
+              </div>
+              <div class="pm-reward mono" id="pm-reward">+0 CR</div>
+            </div>
+
+            <div class="pm-telemetry-grid">
+              <div class="pm-stat"><span>DAMAGE DEALT</span><strong class="mono" id="pm-dmg-dealt">0</strong></div>
+              <div class="pm-stat"><span>DAMAGE TAKEN</span><strong class="mono" id="pm-dmg-taken">0</strong></div>
+              <div class="pm-stat"><span>PEAK IMPACT</span><strong class="mono accent-amber" id="pm-peak-joules">0 J</strong></div>
+              <div class="pm-stat"><span>PEAK IMPULSE</span><strong class="mono" id="pm-peak-impulse">0 N·s</strong></div>
+              <div class="pm-stat"><span>SIGNIFICANT HITS</span><strong class="mono" id="pm-hits">0</strong></div>
+              <div class="pm-stat"><span>MATCH DURATION</span><strong class="mono" id="pm-duration">0.0 s</strong></div>
+            </div>
+
+            <div id="pm-unlock-box" class="pm-unlock-box hidden"></div>
+
+            <div class="modal-actions">
+              <button id="btn-pm-rematch" class="btn btn-secondary">REMATCH</button>
+              <button id="btn-pm-garage" class="btn btn-primary">RETURN TO GARAGE</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
